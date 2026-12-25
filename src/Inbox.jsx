@@ -1,0 +1,11 @@
+import { useEffect, useState } from 'react'
+import { brief, rupees } from '../shared.js'
+import { api, live } from './kit.js'
+export default function Inbox() {
+  const [list, setList] = useState(null), [sign, setSign] = useState(false), [err, setErr] = useState(''), [real, setReal] = useState(true)
+  const load = () => api.inbox().then((l) => { setList(l); setSign(false); setErr('') }).catch((e) => (/sign in/.test(e.message) ? setSign(true) : setErr(e.message))); useEffect(() => { live.then(setReal); load() }, [])
+  if (sign) return <main className="inbox gate"><form onSubmit={async (e) => { e.preventDefault(); try { await api.login(e.target.password.value); load() } catch (x) { setErr(x.message) } }}><h1>Inbox</h1><label>Password<input type="password" name="password" required autoComplete="current-password" /></label><p className="err" role="alert">{err}</p><button className="btn">Sign in</button><a href="#">Back to the website</a></form></main>
+  const move = async (id, s) => { try { await api.status(id, s); load() } catch (e) { setErr(e.message) } }
+  return <main className="inbox"><header><a className="logo" href="#">Daljit Kaur</a>{real && <button className="btn line small" onClick={() => api.logout().then(() => setSign(true))}>Sign out</button>}</header>{!real && <p className="note">Preview: a sample, plus enquiries made in this browser. Online, this page asks for a password.</p>}<h1>{list ? `${list.filter((x) => x.status === 'new').length} new` : 'Inbox'}</h1><p className="err" role="alert">{err}</p>
+    <ul>{list?.map((x) => <li key={x.id} className={x.status}><div><h2>{x.name}</h2><p><b>{x.contact}</b>, {new Date(x.created).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>{x.note && <p>{x.note}</p>}</div><div><ul>{brief(x.wants).slice(0, -1).map((l) => <li key={l}>{l}</li>)}</ul><b className="tot">{rupees(x.total)}</b></div><div className="row">{x.status === 'new' ? <button className="btn small" onClick={() => move(x.id, 'replied')}>Mark as replied</button> : <button className="btn line small" onClick={() => move(x.id, 'new')}>Mark as new</button>}{x.status !== 'closed' && <button className="btn line small" onClick={() => move(x.id, 'closed')}>Close</button>}</div></li>)}{list && !list.length && <li>No enquiries yet.</li>}</ul></main>
+}
